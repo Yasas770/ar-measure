@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { LengthUnit, Room } from '../types'
-import { formatLength } from '../utils/formatLength'
+import { formatError, formatLength } from '../utils/formatLength'
 
 interface RoomsScreenProps {
   rooms: Room[]
@@ -51,7 +51,10 @@ export const RoomsScreen = ({ rooms, unit, loading, error, onDeleteRoom, onDelet
                   onLongPress={() => confirmDelete(`"${m.label}"`, () => onDeleteMeasurement(room.id, m.id))}
                 >
                   <Text style={styles.rowLabel}>{m.label}</Text>
-                  <Text style={styles.rowValue}>{formatLength(m.meters, unit)}</Text>
+                  <Text style={styles.rowValue}>
+                    {formatLength(m.meters, unit)}
+                    {m.errorMeters !== undefined && <Text style={styles.rowError}> {formatError(m.errorMeters, unit)}</Text>}
+                  </Text>
                 </Pressable>
               ))}
             </View>
@@ -78,6 +81,7 @@ const styles = StyleSheet.create({
   },
   rowLabel: { fontSize: 16, color: '#333', flexShrink: 1 },
   rowValue: { fontSize: 16, fontWeight: '600', color: '#111' },
+  rowError: { fontSize: 13, fontWeight: '400', color: '#777' },
   muted: { color: '#888' },
   status: { padding: 20, fontSize: 16, color: '#555' },
   error: { color: '#c62828', paddingHorizontal: 20 },

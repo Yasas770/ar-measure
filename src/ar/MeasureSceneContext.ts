@@ -1,10 +1,10 @@
 import { createContext, useContext } from 'react'
-import type { LengthUnit, Point3, TrackingIssue } from '../types'
+import type { HitSample, LengthUnit, Point3, TrackingIssue } from '../types'
 
 export interface MeasureSceneState {
   points: Point3[]
   unit: LengthUnit
-  reticleRef: { current: Point3 | null }
+  samplesRef: { current: HitSample[] }
   onSurfaceChange: (found: boolean) => void
   onTrackingChange: (issue: TrackingIssue) => void
 }

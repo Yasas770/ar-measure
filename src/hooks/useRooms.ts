@@ -63,7 +63,7 @@ const isRoomList = (value: unknown): value is Room[] =>
 export interface UseRoomsResult extends RoomsState {
   addRoom: (name: string) => string
   deleteRoom: (roomId: string) => void
-  addMeasurement: (roomId: string, label: string, meters: number) => void
+  addMeasurement: (roomId: string, label: string, meters: number, errorMeters: number) => void
   deleteMeasurement: (roomId: string, measurementId: string) => void
 }
 
@@ -103,11 +103,11 @@ export const useRooms = (): UseRoomsResult => {
     dispatch({ type: 'deleteRoom', roomId })
   }, [])
 
-  const addMeasurement = useCallback((roomId: string, label: string, meters: number): void => {
+  const addMeasurement = useCallback((roomId: string, label: string, meters: number, errorMeters: number): void => {
     dispatch({
       type: 'addMeasurement',
       roomId,
-      measurement: { id: createId(), label: label.trim() || 'Measurement', meters, createdAt: Date.now() },
+      measurement: { id: createId(), label: label.trim() || 'Measurement', meters, errorMeters, createdAt: Date.now() },
     })
   }, [])
 

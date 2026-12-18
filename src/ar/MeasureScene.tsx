@@ -13,7 +13,7 @@ import {
   type ViroARHitTestResult,
   type ViroCameraARHitTest,
 } from '@reactvision/react-viro'
-import type { Point3, TrackingIssue } from '../types'
+import type { HitSample, Point3, TrackingIssue } from '../types'
 import { useMeasureScene } from './MeasureSceneContext'
 import { distanceBetween, midpoint } from '../utils/geometry'
 import { formatLength } from '../utils/formatLength'
@@ -30,10 +30,15 @@ const HIT_PRIORITY: ViroARHitTestResult['type'][] = [
 // Re-rendering the scene every camera frame is wasteful; ignore sub-3mm jitter.
 const MIN_RETICLE_MOVE_M = 0.003
 
-const pickBestHit = (results: ViroARHitTestResult[]): Point3 | null => {
+const PLANE_TYPES: ViroARHitTestResult['type'][] = ['ExistingPlaneUsingExtent', 'ExistingPlane']
+
+// About a second of frames: enough for the aim window before a tap, small enough to stay cheap.
+const MAX_SAMPLES = 40
+
+const pickBestHit = (results: ViroARHitTestResult[]): ViroARHitTestResult | null => {
   for (const type of HIT_PRIORITY) {
     const hit = results.find((r) => r.type === type)
-    if (hit) return hit.transform.position
+    if (hit) return hit
   }
   return null
 }
@@ -69,14 +74,23 @@ const LABEL_LIFT: Point3 = [0, 0.04, 0]
 const lift = (p: Point3): Point3 => [p[0] + LABEL_LIFT[0], p[1] + LABEL_LIFT[1], p[2] + LABEL_LIFT[2]]
 
 export const MeasureScene = () => {
-  const { points, unit, reticleRef, onSurfaceChange, onTrackingChange } = useMeasureScene()
+  const { points, unit, samplesRef, onSurfaceChange, onTrackingChange } = useMeasureScene()
   const [reticle, setReticle] = useState<Point3 | null>(null)
   const surfaceFoundRef = useRef(false)
 
   const handleCameraHitTest = useCallback(
     (event: ViroCameraARHitTest) => {
-      const hit = pickBestHit(event.hitTestResults)
-      reticleRef.current = hit
+      const best = pickBestHit(event.hitTestResults)
+      const hit: Point3 | null = best ? best.transform.position : null
+      if (best && hit) {
+        const sample: HitSample = {
+          position: hit,
+          cameraDistance: distanceBetween(hit, event.cameraOrientation.position),
+          onPlane: PLANE_TYPES.includes(best.type),
+          time: Date.now(),
+        }
+        samplesRef.current = [...samplesRef.current.slice(-(MAX_SAMPLES - 1)), sample]
+      }
 
       const found = hit !== null
       if (found !== surfaceFoundRef.current) {
@@ -89,7 +103,7 @@ export const MeasureScene = () => {
         return distanceBetween(prev, hit) < MIN_RETICLE_MOVE_M ? prev : hit
       })
     },
-    [reticleRef, onSurfaceChange],
+    [samplesRef, onSurfaceChange],
   )
 
   const handleTrackingUpdated = useCallback(

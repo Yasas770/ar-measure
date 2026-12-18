@@ -11,3 +11,16 @@ export const formatLength = (meters: number, unit: LengthUnit): string => {
   const inches = totalInches - feet * 12
   return feet > 0 ? `${feet}′ ${inches.toFixed(1)}″` : `${inches.toFixed(1)}″`
 }
+
+export const formatError = (meters: number, unit: LengthUnit): string =>
+  unit === 'metric' ? `±${(meters * 100).toFixed(1)} cm` : `±${(meters / METERS_PER_INCH).toFixed(1)}″`
+
+export const formatSigned = (meters: number, unit: LengthUnit): string => {
+  const sign = meters >= 0 ? '+' : '−'
+  const size = Math.abs(meters)
+  return unit === 'metric' ? `${sign}${(size * 100).toFixed(1)} cm` : `${sign}${(size / METERS_PER_INCH).toFixed(1)}″`
+}
+
+// Known reference sizes are exact, so show them to the millimetre (a bank card is 8.56 cm, not 8.6).
+export const formatExact = (meters: number, unit: LengthUnit): string =>
+  unit === 'metric' ? `${Number((meters * 100).toFixed(2))} cm` : formatLength(meters, unit)
