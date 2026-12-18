@@ -8,6 +8,10 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
+## Download
+
+**[⬇ Download the latest APK](https://github.com/Yasas770/ar-measure/releases/latest)** (Android, needs an [ARCore-supported phone](https://developers.google.com/ar/devices))
+
 ---
 
 ## The real-world problem
