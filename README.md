@@ -53,7 +53,10 @@ The result is a loop where real-world testing drives each iteration. The AI spee
 
 - Live AR view with a center reticle that turns **yellow when a point can be placed**
 - Tap **+** for the start and end points, with a live line and distance label in 3D while you aim
-- **Undo**, then **Save** with a label to an existing or new room
+- **Steady points:** each point is the median of the steady frames just before the tap, preferring detected surfaces; if the dot was still sliding, the app asks you to hold still instead of guessing
+- Every measurement shows an estimated **± error** (e.g. `39.4 cm ±0.9 cm`), saved with it
+- **Check accuracy** mode: measure an A4 sheet, a bank card or a length you taped, see how far off the app was, and keep a running record (average error, how often it fell inside the ±, and whether the phone reads long or short)
+- **Undo**, then **Save** with a label to an existing or new room; the sheet stays above the keyboard
 - **Rooms** tab listing every saved measurement; long-press to delete
 - Metric (cm/m) ↔ imperial (ft/in) toggle
 - Smart hints driven by ARCore tracking state
@@ -90,7 +93,9 @@ flowchart LR
 1. Every frame, the AR scene asks ARCore what lies under the screen center (`onCameraARHitTest`).
 2. It picks the most reliable result: a known plane first, then a depth point, then an estimated plane, then a raw feature point.
 3. The reticle is redrawn only when it moves more than 3 mm, which avoids re-rendering the scene on every frame.
-4. Tapping **+** stores that world-space point. With two points, the distance is computed in metres and formatted for the chosen unit.
+4. Tapping **+** takes the frames from the half-second *before* the tap (the tap itself shakes the phone), keeps plane hits if there are enough, and uses the per-axis median as the point. If those frames spread more than 1 cm, the aim was still moving and the tap is refused with a hint.
+5. Each point gets an error estimate from its spread and its distance from the camera; the length adds a small scale term. Together they give the ± shown on screen.
+6. With two points, the distance With two points, the distance is computed in metres and formatted for the chosen unit.
 
 ## Project structure
 
@@ -102,14 +107,20 @@ src/
     MeasureSceneContext.ts   Typed bridge between React UI and the AR scene
   components/
     ArGate.tsx               Checks ARCore support + camera permission first
-    MeasureScreen.tsx        AR view + overlay (hints, +, Undo, Save)
+    MeasureScreen.tsx        AR view + overlay (hints, +, Undo, Save, Check)
+    KeyboardSheet.tsx        Bottom sheet that stays above the keyboard
     SaveSheet.tsx            Label + room picker
+    CheckSheet.tsx           Pick a reference object, see past checks
+    CheckResult.tsx          App vs real size, error and verdict
     RoomsScreen.tsx          Saved measurements by room
     TabBar.tsx, ErrorScreen.tsx
   hooks/
     useRooms.ts              Reducer + AsyncStorage persistence
+    useAccuracyChecks.ts     Stored accuracy-check results
+    useMeasureSession.ts     Points, capture problems and check mode
+    useKeyboardHeight.ts     Keyboard height for edge-to-edge Android
     useArReady.ts            AR support / permission state machine
-  utils/                     Geometry, length formatting, ids
+  utils/                     Steady-point filter, error estimate, check summary, geometry, formatting
 ```
 
 **Design note:** ViroReact's types declare scene components as taking no props, so instead of its untyped `viroAppProps`, the scene reads its state from a React context. That keeps the whole AR ↔ UI boundary fully typed.
@@ -146,20 +157,22 @@ The APK is written to `android/app/build/outputs/apk/release/app-release.apk`.
 Phones without a LiDAR sensor estimate depth from camera motion, so AR measurements are **approximate**. In real-device testing (moto g84 5G), a laptop roughly 30–35 cm wide measured as **38 cm**. The likely causes are known:
 
 - Points placed **on edges** can slip onto the surface behind the object.
-- Each point currently comes from a **single camera frame**, so it carries 1–2 cm of jitter.
-- Depth results are trusted ahead of detected surfaces in some cases.
 - **Tracking drift** between placing the first and second point.
+
+Since then, each point is filtered over several frames, detected surfaces are preferred, and every reading carries a ± estimate. The new **Check accuracy** mode exists to measure the real error on real phones instead of guessing it; results will be published here once collected.
 
 **Tips for now:** hold the phone 30–50 cm from the object, let it see some texture for a few seconds first, and place points just *inside* the edges.
 
 ## Roadmap
 
-- [ ] Median-filter each point over ~15 frames instead of one
-- [ ] Prefer plane hits over depth points; use depth only as fallback
+- [x] Median-filter each point over the steady frames before the tap
+- [x] Prefer plane hits when there are enough of them
 - [ ] Anchor points to ARCore anchors so they follow map corrections
 - [ ] Enable **+** only once tracking has been stable for a moment
-- [ ] Show uncertainty per reading (e.g. `31.2 cm ± 0.8`)
-- [ ] **Check accuracy mode:** measure an A4 sheet (29.7 cm) or bank card (8.56 cm) and report the error %
+- [x] Show uncertainty per reading (e.g. `31.2 cm ±0.8 cm`)
+- [x] **Check accuracy mode:** measure an A4 sheet (29.7 cm), bank card (8.56 cm) or a taped length and report the error %
+- [ ] Per-phone calibration from check results, if a steady bias shows up
+- [ ] Bluetooth laser distance meter support (Bosch GLM, Leica DISTO) for millimetre readings
 - [ ] In-app measuring tips
 - [ ] Multi-segment measurements (room perimeter, area)
 
